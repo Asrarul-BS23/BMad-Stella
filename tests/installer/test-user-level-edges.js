@@ -116,6 +116,8 @@ const setupDeps = (extra) => ({
   installAppDeps: () => {},
   pluginInstalled: () => false,
   installPlugin: () => ({ status: 'installed', detail: null }),
+  securityPluginInstalled: () => true,
+  installSecurityPlugin: () => ({ status: 'installed', detail: null }),
   mcp: { register: () => ({ status: 'registered', url: 'u', detail: null }) },
   playwrightMcp: { register: () => [] },
   userHooks: async () => ({ status: 'current', changed: false }),

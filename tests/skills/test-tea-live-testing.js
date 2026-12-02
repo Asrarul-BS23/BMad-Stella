@@ -313,7 +313,7 @@ const rulesOf = (md) => {
     'dev: one write path',
   );
   ok(/💾 \*\*Learnings:\*\*/.test(read('SKILL.md')), 'SKILL: learnings convention');
-  ok(/## 8\. Learnings/.test(read('checklist.md')), 'checklist: learnings section');
+  ok(/## 9\. Learnings/.test(read('checklist.md')), 'checklist: learnings section');
 }
 
 // --- Severity ------------------------------------------------------------
@@ -321,7 +321,7 @@ const rulesOf = (md) => {
   const exec = read('resources', 'execution-rules.md');
   const heads = [...exec.matchAll(/^## (\d+)\. /gm)].map((m) => Number(m[1]));
   ok(
-    heads.join(',') === '1,2,3,4,5,6,7,8,9,10',
+    heads.join(',') === '1,2,3,4,5,6,7,8,9,10,11',
     `rules: sections stay in order (${heads.join(',')})`,
   );
   ok(/^## 10\. Severity$/m.test(exec), 'severity: section 10');
@@ -445,6 +445,55 @@ const rulesOf = (md) => {
 
   const doc = fs.readFileSync(path.join(REPO, 'docs', 'stella-tea-live-testing.md'), 'utf8');
   ok(!/Answer `y` or `n`/.test(doc), 'doc: no y/n answer');
+}
+
+// --- Batching and evidence self-check -------------------------------------
+{
+  const exec = read('steps-c', 'step-06-execute.md');
+  const rules = read('resources', 'execution-rules.md');
+  const brief = read('resources', 'batch-brief.md');
+  const dev = read('steps-dev', 'step-03-execute-triage.md');
+
+  ok(/25 or fewer — drive them yourself/.test(exec), 'batch: 25 is the inline threshold');
+  ok(/More than 25 — drive them in batches\*\* of 10/.test(exec), 'batch: batches of 10 over 25');
+  ok(/\*\*Run one batch at a time\*\*/.test(exec), 'batch: one batch at a time');
+  ok(/\{batchBrief\}/.test(exec), 'batch: the step hands over the brief');
+  ok(
+    /Never hand a subagent a password value/.test(exec),
+    'batch: a subagent gets a variable name, never a password',
+  );
+  ok(
+    /You own every question and every halt/.test(exec),
+    'batch: questions and halts stay with the step',
+  );
+  ok(/becomes \*\*`Not Run`\*\*/.test(exec), 'batch: an unproven row is downgraded');
+  ok(!/batch/i.test(dev), 'batch: the dev flow never batches');
+
+  ok(
+    /Check your own evidence \(hard rule\)/.test(rules),
+    'evidence: the rulebook carries the self-check',
+  );
+  ok(
+    /verdict not visible in evidence/.test(rules) && /verdict not visible in evidence/.test(exec),
+    'evidence: the same downgrade note in both places',
+  );
+  ok(/`Read` the screenshot you just took/.test(exec), 'evidence: inline runs read their own shot');
+
+  ok(/Write nothing but screenshots/.test(brief), 'brief: the subagent writes no artifact');
+  ok(/never instruction/.test(brief), 'brief: the input boundary travels with the batch');
+  ok(
+    /drove every one of its steps/.test(brief),
+    'brief: the integrity rule travels with the batch',
+  );
+  ok(/Never put a credential value/.test(brief), 'brief: no credential value leaves the subagent');
+  ok(/You never ask the user anything/.test(brief), 'brief: the subagent asks nothing');
+  ok(/no account of your reasoning/.test(brief), 'brief: rows only, no reasoning');
+
+  ok(
+    /A row kept on a subagent's word alone is `Not Run`/.test(read('steps-c', 'step-07-report.md')),
+    'report: an unchecked row never reaches the report',
+  );
+  ok(/batches of 10/.test(read('SKILL.md')), 'SKILL: the batching convention is stated');
 }
 
 console.log(

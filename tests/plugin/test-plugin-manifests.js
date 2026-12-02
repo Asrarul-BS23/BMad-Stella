@@ -111,7 +111,11 @@ const SPEC_FIELDS = new Set([
 ]);
 // Claude Code-only fields a skill deliberately uses. Such a skill works in the
 // plugin but cannot be uploaded to claude.ai as-is (phase 2 would strip these).
-const KNOWN_CC_ONLY = { 'stella-project-context': ['disable-model-invocation'] };
+const KNOWN_CC_ONLY = {
+  'stella-project-context': ['disable-model-invocation'],
+  // the live-testing skill never fetches, searches, or schedules; the floor is enforced here
+  'stella-tea-live-testing': ['disallowed-tools'],
+};
 const skillsDir = path.join(ROOT, 'stella', 'skills');
 for (const dir of fs.readdirSync(skillsDir)) {
   const skillPath = path.join(skillsDir, dir, 'SKILL.md');

@@ -83,7 +83,7 @@ Checkpoints live at `{test_artifacts}/stella/{key}/progress.md`, one per `{key}`
 | 03   | step-03-scenarios.md         | `scenarios.md` (status: draft) + `exploration/`, copied from `bmad-tea-test-design` output                   |
 | 04   | step-04-approve-scenarios.md | `scenarios.md` flipped to status: approved, by in-chat loop                                                  |
 | 05   | step-05-generate-cases.md    | `test-cases.md` (sectioned 9-column tables), approved by the same loop; staleness propagation                |
-| 06   | step-06-execute.md           | Per-case Playwright MCP execution; `evidence/{datetime}/`                                                    |
+| 06   | step-06-execute.md           | Per-case Playwright MCP execution (batched over 25 cases); `evidence/{datetime}/`                            |
 | 07   | step-07-report.md            | `test-execution-{env}-{datetime}.md`, root `live-verification-results.json` merge, on-request publication    |
 
 ### Dev flow (steps-dev/)
