@@ -14,6 +14,8 @@ FILE SCOPE DEFINITIONS (use these labels throughout the checklist):
 
 IMPORTANT: Mark [PASS] only after reading the code — never assume. Every [FAIL] requires file:line, offending snippet, severity, and fix. Every [N/A] requires a one-sentence reason.
 
+PRIORITY — every item carries **[Must]** or **[Should]**. A [Must] item is evaluated on every change. A [Should] item is evaluated when the scoped files contain the kind of code it names; when they do not, it is [N/A] with the one-sentence reason.
+
 SEVERITY — assign one to every FAIL:
 
 - CRITICAL: Directly exploitable, no user interaction needed
@@ -123,13 +125,39 @@ The goal is evidence-based findings, not assumptions.]]
 
 ---
 
+## 9. FRAMEWORK RENDERING SINKS
+
+[[LLM: Section 3 covers plain DOM sinks. This section covers the framework equivalents, which are the sinks most code in a modern project actually uses. For each one found in MARKUP TEMPLATE FILES or CLIENT SCRIPT FILES, trace the rendered value back to its origin: props, state, route or query parameters, an API response, and `postMessage` or storage data all count as untrusted.]]
+
+- [ ] **[Must]** No `dangerouslySetInnerHTML` value is built from props, state, route or query parameters, or an API response without sanitization by a sanitizer library at the point of assignment.
+- [ ] **[Must]** No Angular `bypassSecurityTrustHtml`, `bypassSecurityTrustUrl`, `bypassSecurityTrustScript` or `bypassSecurityTrustResourceUrl` call receives a value that originates from user input or an API response.
+- [ ] **[Must]** No `v-html` binding, `@Html.Raw`, `MvcHtmlString`, `HtmlString` or triple-brace interpolation renders a value that originates from user input or an API response.
+- [ ] **[Must]** Where a sanitizer is applied before such a sink, it runs on every path that reaches the sink — the fallback value, the else branch and the error branch included.
+- [ ] **[Should]** A component that renders Markdown, rich text or an HTML email preview passes the content through a sanitizer with an explicit allowlist — raw renderer output is never inserted directly.
+
+---
+
+## 10. CLIENT TRUST BOUNDARY
+
+[[LLM: The client cannot enforce a rule; it can only reflect one. For each check, grant or value the scoped client code applies, ask which server endpoint enforces the same rule, and whether the value could have been chosen by the user.]]
+
+- [ ] **[Must]** Every UI element hidden, disabled or routed away by a role, permission or feature flag has the same rule enforced by the server endpoint behind it — the client check is never the only one.
+- [ ] **[Must]** Every state-changing request (POST, PUT, PATCH, DELETE) from client script sends the anti-forgery token the server expects, or uses an authentication scheme that is not cookie-based.
+- [ ] **[Must]** Every `target="_blank"` link has `rel="noopener noreferrer"` unless its target is same-origin.
+- [ ] **[Must]** A user-controlled value placed into a URL is encoded with `encodeURIComponent`, and it never chooses the scheme, host or port of that URL.
+- [ ] **[Should]** An object parsed from `postMessage`, a query string or an API response is not deep-merged or spread into an existing object or configuration without dropping `__proto__`, `constructor` and `prototype` keys.
+- [ ] **[Should]** Blob or object URLs built from user-supplied content are created with an explicit safe content type, and user-supplied SVG or HTML is never rendered in the page or an iframe without sanitization.
+- [ ] **[Should]** Every WebSocket or EventSource connection targets an allowlisted origin, carries authentication, and validates the shape of each received message before using it.
+
+---
+
 ## FINAL CONFIRMATION
 
 [[LLM: FINAL SECURITY AUDIT SUMMARY
 
 After completing all checklist items:
 
-1. Count totals: PASS, FAIL, N/A across all 8 sections
+1. Count totals: PASS, FAIL, N/A across all 10 sections
 2. List every FAIL grouped by section with severity, location, and required fix
 3. State the highest severity level found (CRITICAL / HIGH / MEDIUM / LOW / NONE)
 4. Confirm: "All checklist items evaluated. No item skipped."
