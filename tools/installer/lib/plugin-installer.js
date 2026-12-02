@@ -1,6 +1,8 @@
 'use strict';
 
-// The `bmad-stella` plugin step of `install` (decision L3), through the `claude` CLI.
+// The plugin steps of `install`, through the `claude` CLI. `bmad-stella` by
+// default (decision L3); any other plugin with `{plugin}` — `claude-security`
+// from the official marketplace is installed the same way.
 //   isInstalled() — is the plugin on this machine already?
 //   ensure()      — not installed: add the marketplace, install the plugin.
 //                   installed (`reinstall`): uninstall it, refresh the marketplace,
@@ -14,7 +16,8 @@
 const { spawnSync } = require('node:child_process');
 const { PLUGIN } = require('./constants');
 
-const ID = `${PLUGIN.name}@${PLUGIN.marketplace}`;
+const idOf = (plugin) => `${plugin.name}@${plugin.marketplace}`;
+const ID = idOf(PLUGIN);
 
 // One command string with shell:true: on Windows `claude` is a .cmd shim.
 const defaultRun = (command, opts = {}) =>
@@ -38,19 +41,23 @@ function attempt(run, command) {
 }
 
 /**
+ * @param {object} opts plugin: which plugin to look for (default `bmad-stella`)
  * @returns {{cli:boolean, installed:boolean}} `cli` false = no `claude` command
  */
-function isInstalled({ run = defaultRun } = {}) {
+function isInstalled({ run = defaultRun, plugin = PLUGIN } = {}) {
   if (!ok(attempt(run, 'claude --version'))) return { cli: false, installed: false };
   const listed = attempt(run, 'claude plugin list');
-  return { cli: true, installed: ok(listed) && String(listed.stdout || '').includes(ID) };
+  return {
+    cli: true,
+    installed: ok(listed) && String(listed.stdout || '').includes(idOf(plugin)),
+  };
 }
 
 /** The marketplace, present and current: `first` is tried, `second` when it fails. */
-function marketplace(run, first, second) {
+function marketplace(run, first, second, plugin) {
   const commands = {
-    add: `claude plugin marketplace add ${PLUGIN.source}`,
-    update: `claude plugin marketplace update ${PLUGIN.marketplace}`,
+    add: `claude plugin marketplace add ${plugin.source}`,
+    update: `claude plugin marketplace update ${plugin.marketplace}`,
   };
   const a = attempt(run, commands[first]);
   if (ok(a)) return null;
@@ -59,23 +66,29 @@ function marketplace(run, first, second) {
 
 /**
  * @param {object} opts reinstall: the plugin is installed — remove it and install it again
+ *                      plugin: which plugin to install (default `bmad-stella`)
  * @returns {{status:'installed'|'reinstalled'|'no-cli'|'failed', detail:string|null}}
  */
-function ensure({ run = defaultRun, reinstall = false } = {}) {
+function ensure({ run = defaultRun, reinstall = false, plugin = PLUGIN } = {}) {
+  const id = idOf(plugin);
   if (!ok(attempt(run, 'claude --version'))) {
     return { status: 'no-cli', detail: 'claude command not found' };
   }
   if (reinstall) {
-    const removed = attempt(run, `claude plugin uninstall ${ID}`);
+    const removed = attempt(run, `claude plugin uninstall ${id}`);
     if (!ok(removed)) return { status: 'failed', detail: `uninstall: ${detailOf(removed)}` };
   }
   // Already there on a reinstall, so refresh it first; new on a first install, so add it first.
-  const problem = reinstall ? marketplace(run, 'update', 'add') : marketplace(run, 'add', 'update');
+  const problem = reinstall
+    ? marketplace(run, 'update', 'add', plugin)
+    : marketplace(run, 'add', 'update', plugin);
   if (problem) return { status: 'failed', detail: problem };
 
-  const r = attempt(run, `claude plugin install ${ID}`);
+  // `installFlags` (optional): scope and manifest options the plugin needs.
+  const flags = plugin.installFlags ? ` ${plugin.installFlags}` : '';
+  const r = attempt(run, `claude plugin install ${id}${flags}`);
   if (!ok(r)) return { status: 'failed', detail: `plugin: ${detailOf(r)}` };
   return { status: reinstall ? 'reinstalled' : 'installed', detail: null };
 }
 
-module.exports = { ensure, isInstalled, ID };
+module.exports = { ensure, isInstalled, idOf, ID };

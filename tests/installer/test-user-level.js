@@ -155,6 +155,8 @@ const setupDeps = (extra) => ({
   installAppDeps: () => {},
   pluginInstalled: () => false,
   installPlugin: () => ({ status: 'installed', detail: null }),
+  securityPluginInstalled: () => true,
+  installSecurityPlugin: () => ({ status: 'installed', detail: null }),
   mcp: mcpMock,
   playwrightMcp: playwrightMcpMock,
   userHooks: async () => ({ status: 'current', changed: false }),
@@ -863,6 +865,68 @@ const hookCommands = (settings) =>
     'setup: plugin step fails → warning and user-level copies',
   );
 
+  // ================= claude-security plugin step =================
+  {
+    let calls = 0;
+    // not installed + the Stella plugin declined → still installed, pluginMode untouched
+    sum = await machineSetup.setup(
+      setupDeps({
+        prompt: scripted([false]).prompt,
+        securityPluginInstalled: () => false,
+        installSecurityPlugin: () => (calls++, { status: 'installed', detail: null }),
+      }),
+    );
+    ok(
+      calls === 1 &&
+        sum.securityPlugin.status === 'installed' &&
+        sum.pluginMode === false &&
+        sum.warnings.length === 0,
+      'security plugin: installed even when the bmad-stella plugin is declined',
+    );
+    // already there → nothing run
+    calls = 0;
+    sum = await machineSetup.setup(
+      setupDeps({
+        prompt: scripted([false]).prompt,
+        securityPluginInstalled: () => true,
+        installSecurityPlugin: () => (calls++, { status: 'installed', detail: null }),
+      }),
+    );
+    ok(
+      calls === 0 && sum.securityPlugin === null,
+      'security plugin: already installed → never reinstalled',
+    );
+    // failure is a warning, never a stop
+    sum = await machineSetup.setup(
+      setupDeps({
+        prompt: scripted([false]).prompt,
+        securityPluginInstalled: () => false,
+        installSecurityPlugin: () => ({ status: 'failed', detail: 'marketplace: offline' }),
+      }),
+    );
+    ok(
+      sum.securityPlugin.status === 'failed' &&
+        sum.warnings.some((w) =>
+          w.includes('claude-security not installed: marketplace: offline'),
+        ) &&
+        fs.existsSync(userSkill('stella-init')),
+      'security plugin: failure → warning only, the rest of the install still ran',
+    );
+    // no claude CLI → warning, no crash
+    sum = await machineSetup.setup(
+      setupDeps({
+        prompt: scripted([false]).prompt,
+        securityPluginInstalled: () => false,
+        installSecurityPlugin: () => ({ status: 'no-cli', detail: 'claude command not found' }),
+      }),
+    );
+    ok(
+      sum.securityPlugin.status === 'no-cli' &&
+        sum.warnings.some((w) => w.includes('claude command not found')),
+      'security plugin: no claude CLI → warning',
+    );
+  }
+
   // ================= plugin-installer =================
   {
     const runs = [];
@@ -922,6 +986,53 @@ const hookCommands = (settings) =>
         pluginInstaller.isInstalled({ run: make({ 'claude --version': { status: 1 } }) }).cli ===
           false,
       'plugin: isInstalled reads the plugin list',
+    );
+    // claude-security: the same code, another plugin object
+    runs.length = 0;
+    r = pluginInstaller.ensure({ run: make({}), plugin: C.SECURITY_PLUGIN });
+    ok(
+      r.status === 'installed' &&
+        runs.join('|') ===
+          'claude --version|claude plugin marketplace add anthropics/claude-plugins-official|claude plugin install claude-security@claude-plugins-official --scope user --config live_view=true',
+      'security plugin: official marketplace added, plugin installed, nothing uninstalled',
+    );
+    runs.length = 0;
+    r = pluginInstaller.ensure({
+      run: make({ 'claude plugin marketplace add': { status: 1, stderr: 'already added' } }),
+      plugin: C.SECURITY_PLUGIN,
+    });
+    ok(
+      r.status === 'installed' &&
+        runs.includes('claude plugin marketplace update claude-plugins-official'),
+      'security plugin: official marketplace already added → refreshed instead',
+    );
+    r = pluginInstaller.ensure({
+      run: make({ 'claude plugin install': { status: 1, stderr: 'boom' } }),
+      plugin: C.SECURITY_PLUGIN,
+    });
+    ok(
+      r.status === 'failed' && r.detail === 'plugin: boom',
+      'security plugin: install fails → failed with the first output line',
+    );
+    const secListed = { status: 0, stdout: 'claude-security@claude-plugins-official 0.13.1' };
+    ok(
+      pluginInstaller.isInstalled({
+        run: make({ 'claude plugin list': secListed }),
+        plugin: C.SECURITY_PLUGIN,
+      }).installed === true &&
+        pluginInstaller.isInstalled({
+          run: make({ 'claude plugin list': listedOut }),
+          plugin: C.SECURITY_PLUGIN,
+        }).installed === false &&
+        pluginInstaller.isInstalled({ run: make({ 'claude plugin list': secListed }) })
+          .installed === false,
+      'security plugin: isInstalled matches its own id only, never bmad-stella',
+    );
+    runs.length = 0;
+    pluginInstaller.ensure({ run: make({}) });
+    ok(
+      runs.includes('claude plugin install bmad-stella@stella'),
+      'plugin: no installFlags → the install command stays bare',
     );
   }
 
