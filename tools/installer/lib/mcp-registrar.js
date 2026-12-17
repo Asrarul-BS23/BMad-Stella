@@ -52,7 +52,7 @@ function register(root, { run = defaultRun, scope = 'local' } = {}) {
   const existing = getServer(run, root);
   if (existing && existing.url === url) return { status: 'present', url, detail: null };
   if (existing) {
-    // Retired SSE endpoint from an old install, or anything else under our name.
+    // Old v1 endpoint (SSE or /v1/mcp) from an earlier install, or anything else under our name.
     const stale = STALE_ATLASSIAN_MCP_URLS.includes(existing.url)
       ? 'retired endpoint'
       : 'other url';

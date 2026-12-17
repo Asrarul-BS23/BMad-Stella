@@ -142,9 +142,14 @@ const UV_INSTALL_URL = 'https://docs.astral.sh/uv/getting-started/installation/'
 const ATLASSIAN_MCP = {
   name: 'atlassian',
   transport: 'http',
-  url: 'https://mcp.atlassian.com/v1/mcp',
+  url: 'https://mcp.atlassian.com/v2/mcp',
 };
-const STALE_ATLASSIAN_MCP_URLS = ['https://mcp.atlassian.com/v1/sse']; // retired 2026-06-30
+// Old endpoints an earlier install may have registered. register() removes the
+// entry and adds the current url in its place.
+const STALE_ATLASSIAN_MCP_URLS = [
+  'https://mcp.atlassian.com/v1/sse', // retired 2026-06-30
+  'https://mcp.atlassian.com/v1/mcp', // deprecated, removed 2027-03-01
+];
 
 // Playwright MCP servers — browser automation and the Playwright test runner.
 // Registered once per machine (`-s user`), not per project: shared across every
