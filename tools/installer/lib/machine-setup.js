@@ -4,7 +4,9 @@
 // Puts under ~/.claude/: the credentials, a runnable copy of this package (the
 // app), a pinned BMad + TEA install kept as the _bmad/ master copy, the official
 // skills, and the Stella skills (through the bmad-stella plugin when the developer
-// wants it, as plain user-level copies otherwise). It touches no project;
+// wants it, as plain user-level copies otherwise). Anthropic's official
+// `claude-security` plugin is installed too, when it is not there already.
+// It touches no project;
 // `/stella-init` (project-init.js) does the per-project part, project hooks included.
 // Design: tea-module/rnd-docs/user-level-install-design.md.
 // Every external effect is injectable, as in installer.js.
@@ -278,6 +280,7 @@ const mcpOk = (m) => Boolean(m && ['registered', 'replaced', 'present'].includes
  * @param {object} deps prompt (required), fetch, verbose, ui, env, isTTY, now, home,
  *   repoRoot, check, tools, runBmad, runTeaSkill, setupTeaConfig, runBuilderSkill, cleanNpmCache,
  *   pluginInstalled() → boolean, installPlugin({reinstall}) → {status, detail},
+ *   securityPluginInstalled() → boolean, installSecurityPlugin() → {status, detail},
  *   installAppDeps(dir), mcp, playwrightMcp, userHooks
  * @returns {Promise<object>} summary
  */
@@ -304,6 +307,9 @@ async function setup(deps) {
     pluginInstalled = () =>
       pluginInstaller.isInstalled().installed ||
       layer.pluginEnabled(path.join(home, ...constants.STELLA_HOME_PARTS), { home }),
+    securityPluginInstalled = () =>
+      pluginInstaller.isInstalled({ plugin: constants.SECURITY_PLUGIN }).installed,
+    installSecurityPlugin = () => pluginInstaller.ensure({ plugin: constants.SECURITY_PLUGIN }),
     installAppDeps = defaultInstallAppDeps,
     mcp = mcpRegistrar,
     playwrightMcp = playwrightMcpRegistrar,
@@ -398,6 +404,27 @@ async function setup(deps) {
   summary.pluginMode = summary.plugin
     ? PLUGIN_OK.has(summary.plugin.status) || pluginInstalled()
     : false;
+
+  // ---- claude-security (Anthropic's official plugin) ----
+  // Asked about separately from the Stella plugin question: it ships no Stella
+  // skill or hook, so `pluginMode` is unaffected and a developer who keeps the
+  // user-level copies still gets it. Install only — never uninstalled or
+  // reinstalled here, because the plugin store is shared with every other
+  // project on this machine. A failure is a warning, never a stop.
+  summary.securityPlugin = null;
+  const securityId = `${constants.SECURITY_PLUGIN.name}@${constants.SECURITY_PLUGIN.marketplace}`;
+  if (securityPluginInstalled()) {
+    ui.line('ok', `${securityId} already installed`);
+  } else {
+    const s = ui.spin('adding the official marketplace and claude-security…');
+    summary.securityPlugin = installSecurityPlugin();
+    if (PLUGIN_OK.has(summary.securityPlugin.status)) {
+      s.succeed(`${securityId} installed`);
+    } else {
+      s.fail(`${securityId} not installed — ${summary.securityPlugin.detail}`);
+      summary.warnings.push(`claude-security not installed: ${summary.securityPlugin.detail}`);
+    }
+  }
   ui.gap();
 
   // ---- app, then the BMad master copy ----

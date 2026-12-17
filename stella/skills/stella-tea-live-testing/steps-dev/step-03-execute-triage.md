@@ -7,6 +7,7 @@ reportTemplate: '{skill-root}/templates/test-execution-template.md'
 evidenceDir: '{test_artifacts}/stella/{key}/evidence/{datetime}/'
 executionRules: '{skill-root}/resources/execution-rules.md'
 learningsRules: '{skill-root}/resources/learnings.md'
+verifyScript: '{skill-root}/scripts/verify-run.js'
 ---
 
 # Dev Step 3: Execute & Triage
@@ -73,6 +74,8 @@ Fill `{reportTemplate}` into `{reportFile}` with frontmatter `mode: dev`. Includ
 
 **Formatted reports:** apply the QA flow's §1b of `steps-c/step-07-report.md` unchanged — resolve/ask `{workflow.defaults.report_format}` once, build the self-contained HTML (base64-embedded screenshots) or PDF (via `browser_pdf_save`, HTML fallback, never blocking), and when `Fail` / `Partly Pass` scenarios remain, build `{issuesFile}.{html|pdf}` with the failed scenarios only, ordered by severity. Then open the produced `.html`/`.pdf` file(s) in the OS default browser (OS open on the `file://` URL — never the Playwright test browser, never a forced new window).
 
+**Verify before showing.** From `{project-root}`, run (do not read) `node {verifyScript} --report "{reportFile}"` — no `--trace`, a dev run writes none. Fix every `FAIL:` line and run it again until it prints `ok`; never change a verdict to satisfy it, and never show a report that has not passed. If the command cannot run, say the report is unverified in one line. Full behavior: `steps-c/step-07-report.md` section 2b.
+
 **The report (plus its formatted copies) is the only artifact a dev run writes.** Never write a cases file — test cases are a QA-flow artifact, and dev output must never pre-seed QA's own case design. End the run with the report path and the offer to re-run the hunt after further fixes.
 
 ## On Complete
@@ -87,6 +90,7 @@ If the resolver succeeds and returns a non-empty `workflow.on_complete`, execute
 
 - Every failure triaged with the dev before moving on; fixes proposed, applied only on the dev's approval
 - Found-then-fixed bugs preserved in the report even when the final status is Pass
+- `verify-run.js` printed `ok` before the report was shown
 - Report carries `mode: dev`; no live-verification record written; the report (plus its formatted copies) is the only artifact
 
 ### ❌ SYSTEM FAILURE:

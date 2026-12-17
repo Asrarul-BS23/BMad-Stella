@@ -11,6 +11,7 @@ evidenceDir: '{test_artifacts}/stella/{key}/evidence/{datetime}/'
 reportStyle: '{skill-root}/resources/report-style.css'
 executionRules: '{skill-root}/resources/execution-rules.md'
 learningsRules: '{skill-root}/resources/learnings.md'
+verifyScript: '{skill-root}/scripts/verify-run.js'
 ---
 
 # Step 7: Report, Trace Record, Publication
@@ -102,6 +103,28 @@ Every QA run emits live coverage evidence into `{liveResultsFile}` — the root-
 
 **Dev runs never write this file.**
 
+### 2b. Verify the Run (Deterministic Check)
+
+The report's claims are checked by code before the user sees them, not by re-reading your own work.
+
+First, one check code cannot make: every row in the report came from your own driving, or from a batch row whose screenshot you read and which showed its verdict (`steps-c/step-06-execute.md` section 2a). A row kept on a subagent's word alone is `Not Run`.
+
+From `{project-root}`, run (do not read) this one command, with no change to its spelling:
+
+```
+node {verifyScript} --report "{reportFile}" --trace "{liveResultsFile}"
+```
+
+It checks what prose cannot promise: frontmatter completeness, every status and severity against the rubric, the summary counts against the table rows, every embedded screenshot resolving to a real file, an embedded shot for every executed case and none for `Blocked` / `Not Run`, evidence filenames, no path or link in the Evidence/Comments column, no credential value anywhere under this key's folders, and the trace records' schema, ids, and status mapping.
+
+- Output `ok` -> continue to section 3.
+- Any `FAIL:` line -> **fix the artifact the line names, then run the command again.** Repeat until it prints `ok`. A `FAIL:` is never explained away in the report or to the user, and never silenced by editing the check.
+- A `FAIL:` that is only fixable by changing a verdict is a real problem with the run, not with the report: tell the user what the check found, show the line, and **halt**. Never change a status to satisfy the checker.
+- `WARN:` lines are informational; they do not block.
+- If the command itself cannot run (node missing, script missing), say so in one line and tell the user the report is **unverified**. Do not claim the checks passed.
+
+Report the result in one line: "verify-run: ok" or "verify-run: ok after fixing {what}".
+
 ### 3. Show and Open the Report
 
 Display the report to the user, ending with the count summary line. When a formatted file was produced (§1b), open it in the **OS default browser** — the execution report's `.html`/`.pdf`, and the issues report when one exists — via an OS open command on the `file://` URL (`Start-Process` on Windows, `open` on macOS, `xdg-open` on Linux). Never open it in the Playwright test browser, and never force a new browser window — a file URL lands as a new tab of the user's existing window. Preference `md` → nothing opens.
@@ -141,6 +164,8 @@ If the resolver succeeds and returns a non-empty `workflow.on_complete`, execute
 
 ### ✅ SUCCESS:
 
+- `verify-run.js` printed `ok` before the report was shown
+
 - Every failed case carries a severity; the issues report is ordered by it, with known issues listed last under their own heading
 - Report written with full failure detail, embedded evidence images for every executed case (passed ones included), and a summary whose counts sum to the total
 - Preferred-format report (and issues report, when failures exist) produced self-contained and opened in the OS default browser; `report_format` asked at most once and saved
@@ -151,6 +176,8 @@ If the resolver succeeds and returns a non-empty `workflow.on_complete`, execute
 - A new Confluence folder/page or Jira ticket created only after its parent, proposed name, and content were shown and approved; anchor + convention brief saved for later runs
 
 ### ❌ SYSTEM FAILURE:
+
+- Showing or publishing a report that `verify-run.js` has not passed, or changing a verdict to make it pass
 
 - Auto-posting anywhere
 - A known-issue label or a severity used to soften, hide, or drop a failed case

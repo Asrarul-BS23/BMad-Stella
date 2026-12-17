@@ -22,6 +22,7 @@ const ok = (c, m) => {
 
 const URL = C.ATLASSIAN_MCP.url;
 const SSE = 'https://mcp.atlassian.com/v1/sse';
+const V1 = 'https://mcp.atlassian.com/v1/mcp';
 
 /** Mock `claude` CLI. `registered` = url currently stored, or null. */
 function mockCli({
@@ -65,10 +66,12 @@ ok(
   'constants: server name + transport',
 );
 ok(
-  URL === 'https://mcp.atlassian.com/v1/mcp',
-  'constants: official streamable-http endpoint (not the retired SSE one)',
+  URL === 'https://mcp.atlassian.com/v2/mcp',
+  'constants: official v2 streamable-http endpoint (not a v1 one)',
 );
 ok(C.STALE_ATLASSIAN_MCP_URLS.includes(SSE), 'constants: retired SSE url listed as stale');
+ok(C.STALE_ATLASSIAN_MCP_URLS.includes(V1), 'constants: deprecated v1 url listed as stale');
+ok(!C.STALE_ATLASSIAN_MCP_URLS.includes(URL), 'constants: current url is not listed as stale');
 
 // ---- register ----
 let m = mockCli();
@@ -104,6 +107,46 @@ const order = m.calls.map((c) => c.command).filter((c) => /mcp (add|remove)/.tes
 ok(
   order.length === 2 && order[0].includes('remove') && order[1].includes('add'),
   'register: remove before add',
+);
+
+// Deprecated v1 endpoint from an earlier install → swapped for v2, in both scopes.
+for (const scope of ['local', 'user']) {
+  m = mockCli({ registered: V1 });
+  r = mcp.register('C:/proj', { run: m.run, scope });
+  ok(
+    r.status === 'replaced' && r.url === URL && m.state.registered === URL,
+    `register: v1 url → removed and v2 added (${scope} scope)`,
+  );
+  const cmds = m.calls.map((c) => c.command).filter((c) => /mcp (add|remove)/.test(c));
+  ok(
+    cmds.length === 2 &&
+      cmds[0] === 'claude mcp remove atlassian' &&
+      cmds[1] === `claude mcp add --transport http --scope ${scope} atlassian ${URL}`,
+    `register: v1 url → remove, then add v2 (${scope} scope)`,
+  );
+  // Second run is safe: nothing to change.
+  const before = m.calls.length;
+  r = mcp.register('C:/proj', { run: m.run, scope });
+  ok(
+    r.status === 'present' &&
+      !m.calls.slice(before).some((c) => /mcp (add|remove)/.test(c.command)),
+    `register: re-run after the v2 swap → present, no add, no remove (${scope} scope)`,
+  );
+}
+
+m = mockCli({ registered: V1, removeFails: true });
+r = mcp.register('C:/proj', { run: m.run });
+ok(
+  r.status === 'failed' && /retired endpoint/.test(r.detail) && m.state.registered === V1,
+  'register: v1 url, remove fails → failed, old entry untouched, no add',
+);
+ok(!m.calls.some((c) => c.command.includes('mcp add')), 'register: v1 remove fails → no add');
+
+m = mockCli({ registered: V1, addFails: true });
+r = mcp.register('C:/proj', { run: m.run });
+ok(
+  r.status === 'failed' && /network unreachable/.test(r.detail),
+  'register: v1 removed but v2 add fails → failed with stderr',
 );
 
 m = mockCli({ present: false });

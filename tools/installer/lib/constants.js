@@ -142,9 +142,14 @@ const UV_INSTALL_URL = 'https://docs.astral.sh/uv/getting-started/installation/'
 const ATLASSIAN_MCP = {
   name: 'atlassian',
   transport: 'http',
-  url: 'https://mcp.atlassian.com/v1/mcp',
+  url: 'https://mcp.atlassian.com/v2/mcp',
 };
-const STALE_ATLASSIAN_MCP_URLS = ['https://mcp.atlassian.com/v1/sse']; // retired 2026-06-30
+// Old endpoints an earlier install may have registered. register() removes the
+// entry and adds the current url in its place.
+const STALE_ATLASSIAN_MCP_URLS = [
+  'https://mcp.atlassian.com/v1/sse', // retired 2026-06-30
+  'https://mcp.atlassian.com/v1/mcp', // deprecated, removed 2027-03-01
+];
 
 // Playwright MCP servers — browser automation and the Playwright test runner.
 // Registered once per machine (`-s user`), not per project: shared across every
@@ -292,6 +297,22 @@ const PLUGIN = {
   source: 'Asrarul-BS23/BMad-Stella',
 };
 
+// Anthropic's official `claude-security` plugin, installed from the official
+// marketplace next to ours. Independent of PLUGIN: a developer who answers no to
+// the bmad-stella plugin question still gets it, because it is a security tool and
+// not part of the Stella skill/hook layer. Installed only when absent, and never
+// uninstalled or reinstalled by us — the plugin store is shared with every other
+// project on the machine.
+// `--scope user`: for this developer, in every project (the CLI default, kept
+// explicit). `--config live_view=true`: the plugin's own manifest option that
+// draws the live map while a scan runs.
+const SECURITY_PLUGIN = {
+  name: 'claude-security',
+  marketplace: 'claude-plugins-official',
+  source: 'anthropics/claude-plugins-official',
+  installFlags: '--scope user --config live_view=true',
+};
+
 // Written next to our hooks and helpers so Node runs them as CommonJS even when
 // the host project's package.json declares "type": "module" (nearest package.json wins).
 const COMMONJS_PACKAGE_JSON = '{\n  "type": "commonjs"\n}\n';
@@ -369,4 +390,5 @@ module.exports = {
   USER_LEVEL_ONLY_SKILLS,
   INIT_CHECK_HOOK,
   PLUGIN,
+  SECURITY_PLUGIN,
 };

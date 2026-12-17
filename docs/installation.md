@@ -47,6 +47,7 @@ Also set up, with no question:
 - The official BMad and TEA (test architect) skills, next to the Stella skills.
 - Two BMad Builder skills for building your own skill, workflow or agent: `bmad-workflow-builder` and `bmad-agent-builder`. A skill you build goes to the project's `.claude/skills/`. Ask for a user-level skill and it goes to `~/.claude/skills/`.
 - The Playwright MCP servers `playwright` and `playwright-test`, registered for your user in Claude Code. `/stella-tea-live-testing` and the live bug hunt in `/stella-build` drive the browser through them.
+- Anthropic's official `claude-security` plugin (`claude-security@claude-plugins-official`), when it is not on the machine yet. It is installed whatever you answered about the `bmad-stella` plugin, and it is never removed or reinstalled by BMad-Stella, because every project on the machine shares it. If the install fails you get a warning and the rest of the setup continues. Its own hooks need `sh` (Git Bash on Windows) and Python 3.
 
 ## 2. Set up a project (once per project)
 

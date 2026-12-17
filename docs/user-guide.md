@@ -48,6 +48,17 @@ Ask how the project works, from its domain docs.
 
 Terse replies for the rest of the session. `/caveman stop` turns it off.
 
+```
+/claude-security
+```
+
+Anthropic's own security plugin, installed with BMad-Stella. Not a Stella skill. It can:
+
+- Scan the codebase — the whole repository, or one part of it.
+- Scan changes — this branch's diff, a pull request's diff, or one commit.
+- Triage findings you already have — another scanner's SARIF file or an earlier report, each one checked against the code.
+- Suggest patches — findings turned into patch files that you apply when you choose.
+
 ## What happens on its own
 
 - After a build session ends, a friction log is written under `_bmad-output/stella/bmad-logs/`.
